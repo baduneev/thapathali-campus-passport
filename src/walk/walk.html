@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Thapathali Campus · Walk</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{color:#233a39;background:#dfe7e2;font:15px/1.4 "Segoe UI",system-ui,sans-serif}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+button,select{min-height:42px;padding:0 14px;font:inherit;font-size:14px;font-weight:550;color:inherit;
+  border:1px solid #c8cec7;background:#fdfcf8;border-radius:7px;cursor:pointer}
+button:hover{background:#e5ebe6}
+button[aria-pressed=true],.go{background:#1c514b;color:#fff;border-color:#1c514b}
+button[aria-pressed=true]:hover,.go:hover{background:#28665f}
+:focus-visible{outline:3px solid #ba541b;outline-offset:2px}
+#view:focus-visible{outline-offset:-3px;animation:seen 1.6s forwards}
+@keyframes seen{60%{outline-color:#ba541b}to{outline-color:transparent}}
+.card{background:#fdfcf8f2;border-radius:9px;box-shadow:0 0 0 1px #28423930,0 2px 6px #24443618}
+#where{position:fixed;left:16px;top:16px;padding:10px 14px;max-width:min(330px,calc(100vw - 190px))}
+h1{font-size:14px;font-weight:550;margin:0;color:#50615e}
+#near{font-size:18px;font-weight:620;letter-spacing:-.02em;line-height:1.25}
+#where small{display:block;color:#50615e;font-size:13px}
+#map{position:fixed;right:16px;top:16px;width:156px;height:156px;padding:0;border-radius:50%;overflow:hidden;border:2px solid #fdfcf8;box-shadow:0 2px 6px #24443640}
+#map canvas{width:100%;height:100%;display:block}
+#bar{position:fixed;right:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#help{position:fixed;left:16px;bottom:16px;padding:9px 13px;font-size:14px;max-width:calc(100vw - 330px)}
+#names,.tag{position:fixed;left:0;top:0;pointer-events:none}
+.tag{white-space:nowrap;font-size:13px;font-weight:550;padding:3px 8px;color:#173b39;background:#fffefaeb;
+  border:1px solid #1c423b45;border-radius:5px;will-change:transform}
+.tag.aim{background:#ba541b;color:#fff;border-color:#ba541b}
+#guide{position:fixed;left:50%;top:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;max-width:calc(100vw - 32px)}
+#guide svg{width:26px;height:26px;flex:none;fill:#ba541b}
+#guide small{display:block;color:#50615e;font-size:13px}
+#legend{position:fixed;right:16px;bottom:70px;padding:8px 12px;font-size:13px;display:grid;gap:4px}
+#legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;background:var(--k)}
+#stick{position:fixed;left:22px;bottom:26px;width:124px;height:124px;border-radius:50%;background:#fdfcf8b8;box-shadow:0 0 0 1px #28423940;touch-action:none;display:none}
+#stick i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:#1c514b}
+dialog{border:0;padding:0;width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border-radius:12px;color:inherit;background:#fdfcf8}
+dialog::backdrop{background:#17302c80}
+dialog header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px}
+dialog h2{margin:0;font-size:20px;letter-spacing:-.02em}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 18px;padding:0 18px 18px}
+#plan{width:100%;aspect-ratio:1.55;border-radius:8px;cursor:pointer;display:block}
+#pick{padding:12px 0 0}
+#pick p{margin:0 0 10px}
+#pick b{font-size:17px}
+#pick span{display:block;color:#50615e;font-size:14px}
+#pick div{display:flex;gap:8px;flex-wrap:wrap}
+#list{margin:0;padding:3px;list-style:none;overflow:auto;max-height:min(520px,calc(100dvh - 110px))}
+#list button{width:100%;text-align:left;border:0;background:none;padding:6px 10px;display:flex;gap:10px;align-items:baseline}
+#list button:hover{background:#e5ebe6}
+#list button[aria-current=true]{background:#1c514b;color:#fff}
+#list i{font-style:normal;font-variant-numeric:tabular-nums;min-width:20px;text-align:right;opacity:.75}
+#fail{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);padding:18px 22px;max-width:min(460px,calc(100vw - 32px))}
+#fail p{margin:0 0 12px}
+#bench{position:fixed;left:16px;top:120px;padding:12px 16px;font-size:14px;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+@media(pointer:coarse){#stick{display:block}#help{bottom:auto;top:112px;max-width:calc(100vw - 200px)}}
+@media(max-width:760px){
+  .cols{grid-template-columns:1fr}#list{max-height:34dvh;margin-top:10px}#plan{max-height:36dvh}
+  #map{width:104px;height:104px;right:10px;top:10px}#where{left:10px;top:10px;max-width:calc(100vw - 134px);padding:8px 11px}
+  #near{font-size:16px}#guide{top:124px;width:max-content}#bar{right:10px;bottom:14px}
+  #bar button{padding:0 11px}#help{top:190px;bottom:auto;left:10px;font-size:13px;max-width:calc(100vw - 20px)}
+}
+
+@media(max-height:480px){#map{width:96px;height:96px}#stick{width:104px;height:104px;bottom:12px}#stick i{left:27px;top:27px}
+  .cols{grid-template-columns:1fr 1fr}#plan{max-height:44dvh}}
+#tap{position:fixed;bottom:24%;left:50%;transform:translateX(-50%);white-space:nowrap}
+#light{padding:0 8px}
+@media(min-width:761px){#help{max-width:calc(100vw - 580px)}}
+@media(max-width:760px){#bar{max-width:calc(100vw - 20px)}#legend{bottom:125px}}
+@media(pointer:coarse) and (max-width:760px){#bar{max-width:calc(100vw - 160px)}#tap{bottom:36%}#legend{bottom:auto;top:41%}}
+</style>
+<canvas id="view" tabindex="0" aria-label="Campus walk. W and S or up and down arrows walk, A and D sidestep, left and right arrows turn, Shift runs, M opens the places list."></canvas>
+<div id="names" aria-hidden="true"></div>
+<div id="where" class="card"><h1>Thapathali Campus</h1><div id="near" role="status">Loading…</div><small id="note">Approximate model · scale unverified</small></div>
+<button id="map" aria-label="Open map and places"><canvas width="312" height="312"></canvas></button>
+<div id="guide" class="card" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 16.500 4 21z"/></svg>
+  <div><b id="aimName"></b><small id="aimFar"></small></div><button id="stop">Clear</button>
+</div>
+<div id="help" class="card"></div>
+<div id="legend" class="card" hidden>
+  <span><i style="--k:#e4a461"></i>Approximate buildings</span><span><i style="--k:#007c86"></i>Reconstructed from video</span>
+  <span><i style="--k:#c2c8ab"></i>Estimated grounds</span><span><i style="--k:#999ca7"></i>Paths and details</span>
+</div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<button id="tap" hidden class="go">Run tap</button>
+<div id="bar">
+  <select id="light" aria-label="Lighting study" title="Approximate light and shadows">
+    <option value="morning">Morning</option><option value="midday" selected>Midday</option>
+    <option value="overcast">Overcast</option><option value="golden">Golden hour</option><option value="night">Night</option>
+  </select>
+  <button id="look" aria-pressed="true">Realistic</button>
+  <button id="evidence" aria-pressed="false">Evidence</button>
+  <button id="sky" aria-pressed="false">Overview</button>
+  <button id="places" class="go">Places</button>
+</div>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <header><h2 id="sheetTitle">Places</h2><button id="close">Close</button></header>
+  <div class="cols">
+    <div><canvas id="plan" width="1240" height="800" role="img" aria-label="Campus plan. The same places are in the list."></canvas>
+      <div id="pick"><p><b id="pickName"></b><span id="pickNote"></span></p>
+        <div><button id="jump" class="go">Go there</button><button id="aim">Point the way</button></div></div></div>
+    <ol id="list"></ol>
+  </div>
+</dialog>
+<div id="fail" class="card" role="alert" hidden><p></p><button>Browse places</button></div>
+<div id="bench" class="card" role="status" hidden></div>
+<script>
+__CORE__
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const world = __WORLD__, walker = makeWalker(world);
+const query = new URLSearchParams(location.search), benchmark = query.has('bench');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touch = matchMedia('(pointer: coarse)').matches;
+const view = $('view'), clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const WALK = 20, RUN = 46, begun = performance.now();
+let at = [...world.spawn], yaw = 0, pitch = world.places[0].pitch, high = world.eye + .7;
+let target = null, picked = 0, overview = false, flight = null, evidence = false, realistic = !query.has('simple'), alive = false, photosUsed = false, queued = false;
+const keys = new Set(), stick = [0, 0];
+
+// ---- Map and place list. These work even when 3D is unavailable. ----
+const BOX = {x: 150, z: 130, w: 1240, h: 800};
+const base = document.createElement('canvas');
+base.width = BOX.w; base.height = BOX.h;
+{
+  const g = base.getContext('2d');
+  const trace = pts => { g.beginPath(); pts.forEach(([x, z]) => g.lineTo(x, z)); };
+  g.fillStyle = '#e7e9df'; g.fillRect(0, 0, BOX.w, BOX.h); g.translate(-BOX.x, -BOX.z);
+  trace(world.outline); g.closePath(); g.fillStyle = '#c3d0a8'; g.fill();
+  g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#fdfcf8';
+  for (const r of world.roads) { trace(r.path); g.lineWidth = r.width; g.stroke(); }
+  g.fillStyle = '#b9795f'; g.fillRect(312, 356, 99, 181);
+  for (const [x, z, w, d, c, s] of world.sites) {
+    g.save(); g.transform(c, s, -s, c, x, z); g.fillStyle = '#8b5a45'; g.fillRect(-w, -d, 2 * w, 2 * d); g.restore();
+  }
+}
+function pin(g, x, z, size, color) {
+  g.beginPath(); g.arc(x, z, size, 0, 7); g.fillStyle = color; g.fill(); g.lineWidth = size / 4; g.strokeStyle = '#fff'; g.stroke();
+}
+function arrow(g, x, z, size) {
+  g.save(); g.translate(x, z); g.rotate(yaw);
+  g.beginPath(); g.moveTo(0, -size); g.lineTo(size * .7, size * .8); g.lineTo(0, size * .4); g.lineTo(-size * .7, size * .8); g.closePath();
+  g.fillStyle = '#1c514b'; g.fill(); g.lineWidth = size / 5; g.strokeStyle = '#fff'; g.stroke(); g.restore();
+}
+function drawPlan() {
+  const g = $('plan').getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, 0, 0); g.translate(-BOX.x, -BOX.z);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  world.places.forEach((p, i) => {
+    const [x, , z] = p.anchor;
+    pin(g, x, z, i === picked ? 24 : 18, i === picked ? '#ba541b' : '#1c514b');
+    g.fillStyle = '#fff'; g.font = '600 21px "Segoe UI",sans-serif'; g.fillText(i + 1, x, z + 1);
+  });
+  if (alive) arrow(g, ...at, 24);
+}
+const mini = $('map').firstElementChild.getContext('2d');
+function drawMini() {
+  mini.setTransform(1, 0, 0, 1, 0, 0); mini.fillStyle = '#e7e9df'; mini.fillRect(0, 0, 312, 312);
+  mini.translate(156, 156); mini.scale(.85, .85); mini.translate(-at[0], -at[1]);
+  mini.drawImage(base, BOX.x, BOX.z);
+  if (target) {
+    let dx = target.anchor[0] - at[0], dz = target.anchor[2] - at[1];
+    const k = Math.min(1, 158 / Math.hypot(dx, dz));
+    pin(mini, at[0] + dx * k, at[1] + dz * k, 14, '#ba541b');
+  }
+  arrow(mini, ...at, 19);
+}
+const rows = world.places.map((p, i) => {
+  const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('i'), s = document.createElement('span');
+  n.textContent = i + 1; s.textContent = p.name; b.append(n, s); b.onclick = () => choose(i); li.append(b); $('list').append(li);
+  return b;
+});
+function choose(i) {
+  picked = i;
+  rows.forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
+  $('pickName').textContent = world.places[i].name; $('pickNote').textContent = world.places[i].note;
+  drawPlan();
+}
+function openPlaces() { if ($('sheet').open) return; release(); choose(picked); $('sheet').showModal(); rows[picked].focus(); }
+$('places').onclick = $('map').onclick = openPlaces;
+$('close').onclick = () => $('sheet').close();
+$('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').close(); };
+$('sheet').onclose = () => {view.focus();wake();};
+$('plan').onclick = e => {
+  const r = $('plan').getBoundingClientRect(), k = Math.min(r.width / BOX.w, r.height / BOX.h);
+  const x = (e.clientX - r.left) / r.width * BOX.w + BOX.x, z = (e.clientY - r.top) / r.height * BOX.h + BOX.z;
+  let best = 0, gap = Infinity;
+  world.places.forEach((p, i) => { const d = Math.hypot(p.anchor[0] - x, p.anchor[2] - z); if (d < gap) { gap = d; best = i; } });
+  if (gap * k < 44) choose(best);
+};
+$('jump').onclick = () => {
+  const p = world.places[picked];
+  $('sheet').close(); setOverview(false); flight = null;
+  at = [...p.at]; yaw = p.look; pitch = p.pitch ?? (p.site === null ? 0 : .06); high = world.eye + walker.floor(at);
+  if (target === p) setTarget(null);
+  wake();
+};
+$('aim').onclick = () => { setTarget(world.places[picked]); $('sheet').close(); wake(); };
+$('stop').onclick = () => { setTarget(null); view.focus(); wake(); };
+function setTarget(p) { target = p; $('guide').hidden = !p; if (p) $('aimName').textContent = p.name; }
+function fail(message) {
+  alive = false; $('fail').hidden = false; $('fail').firstChild.textContent = message;
+  $('fail').lastChild.onclick = openPlaces;
+  for (const id of ['jump', 'aim', 'look', 'light', 'evidence', 'sky', 'tap']) $(id).disabled = true;
+  for (const id of ['help', 'stick', 'names', 'guide', 'legend']) $(id).hidden = true;
+  $('near').textContent = '3D view unavailable';
+}
+
+// ---- Input ----
+$('help').textContent = touch ? 'Left pad walks. Drag the scene to look around.'
+  : 'WASD or arrow keys to walk · Shift to run · Drag to look · M for places';
+const known = {KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run'};
+function release() { keys.clear(); stick[0] = stick[1] = 0; $('stick').firstElementChild.style.transform = ''; drags.clear(); }
+const drags = new Map();
+addEventListener('keydown', e => {
+  if (e.target===lighting || $('sheet').open || e.ctrlKey || e.metaKey || e.altKey || !alive || benchmark) return;
+  if (e.code === 'KeyM') { openPlaces(); e.preventDefault(); return; }
+  const k = known[e.code];
+  if (!k) return;
+  keys.add(k); if (k !== 'run') begin();
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+  wake();
+});
+addEventListener('keyup', e => keys.delete(known[e.code]));
+addEventListener('blur', release);
+document.addEventListener('visibilitychange', () => { release(); if (!document.hidden) wake(); });
+let moved = false;
+function begin() { if (flight && !overview) flight = null; if (overview) setOverview(false); if (!moved) { moved = true; setTimeout(() => $('help').hidden = true, 4000); } }
+view.onpointerdown = e => { if (!alive || benchmark) return; view.focus(); view.setPointerCapture(e.pointerId); drags.set(e.pointerId, [e.clientX, e.clientY]); if (flight && !overview) flight = null; };
+view.onpointermove = e => {
+  const last = drags.get(e.pointerId);
+  if (!last) return;
+  drags.set(e.pointerId, [e.clientX, e.clientY]);
+  if (overview) return;
+  const k = touch ? .006 : .0042;
+  yaw -= (e.clientX - last[0]) * k; pitch = clamp(pitch + (e.clientY - last[1]) * k, -1.2, 1.2); wake();
+};
+view.onpointerup = view.onpointercancel = view.onlostpointercapture = e => drags.delete(e.pointerId);
+view.oncontextmenu = e => e.preventDefault();
+{
+  const pad = $('stick'), knob = pad.firstElementChild;
+  const set = e => {
+    const r = pad.getBoundingClientRect(), m = r.width / 2 - 18;
+    let x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+    const k = Math.min(1, m / (Math.hypot(x, y) || 1)); x *= k; y *= k;
+    knob.style.transform = `translate(${x}px,${y}px)`; stick[0] = x / m; stick[1] = -y / m; begin(); wake();
+  };
+  pad.onpointerdown = e => { if (alive && !benchmark) { pad.setPointerCapture(e.pointerId); set(e); } };
+  pad.onpointermove = e => { if (pad.hasPointerCapture(e.pointerId)) set(e); };
+  pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = () => { stick[0] = stick[1] = 0; knob.style.transform = ''; };
+}
+const taps=[[1174.35,7.05,369.01],[1172.69,7.05,372.36],[807.47,7.05,430.53],[808.66,7.05,428.16],
+ [809.84,7.05,425.79],[811.02,7.05,423.42],[629.59,7.05,599.28],[631.49,7.05,600.23],[633.39,7.05,601.17],
+ [1284.84,6.55,351.44],[1282.29,6.55,355.86],[1279.74,6.55,360.27]];
+let nearby=null,running=null,ambientTimer;
+function updateTap(real,ahead){
+  nearby=null;
+  let best=Infinity;
+  if(real&&!overview&&!flight) for(const tap of taps){
+    const dx=tap[0]-at[0],dz=tap[2]-at[1],d=Math.hypot(dx,dz);
+    const facingOut=tap[0]<700 ? [.45,-.89] : tap[0]>1250 ? [.87,.5] : [.89,.45];
+    if(dx*facingOut[0]+dz*facingOut[1]>0)continue;
+    const score=d+Math.abs(dx*ahead[2]-dz*ahead[0])*2;
+    if(d<20 && dx*ahead[0]+dz*ahead[2]>.42*d && score<best){best=score;nearby=tap;}
+  }
+  if(!nearby || (running && Math.hypot(running[0]-at[0],running[2]-at[1])>20)) running=null;
+  $('tap').hidden=!nearby;
+  const caption=running?'Stop tap':'Run tap';
+  if($('tap').textContent!==caption)$('tap').textContent=caption;
+}
+$('tap').onclick=()=>{running=running?null:nearby;view.focus();wake();};
+const lighting=$('light');
+if([...lighting.options].some(o=>o.value===query.get('light'))) lighting.value=query.get('light');
+lighting.onchange=()=>{view.focus();wake();};
+function setLook(on) { realistic = on; lighting.disabled=!on||evidence; $('look').setAttribute('aria-pressed', on); }
+setLook(realistic);
+$('look').onclick = () => { setLook(!realistic); view.focus(); wake(); };
+$('evidence').onclick = () => { evidence = !evidence; lighting.disabled=evidence||!realistic; $('evidence').setAttribute('aria-pressed', evidence); $('legend').hidden = !evidence; view.focus(); wake(); };
+// ---- Camera moves ----
+const ABOVE = {eye: [759, 590, 945], yaw: 0, pitch: -.96};
+const standing = () => ({eye: [at[0], high, at[1]], yaw, pitch});
+let shot = standing();
+function fly(to, time) { flight = calm ? null : {from: shot, to, start: performance.now(), time}; wake(); }
+function setOverview(on) {
+  if (overview === on) return;
+  overview = on; $('sky').setAttribute('aria-pressed', on);
+  fly(() => on ? ABOVE : standing(), 1400);
+}
+$('sky').onclick = () => { release(); setOverview(!overview); view.focus(); };
+
+__LOOK__
+start().catch(err => { console.error(err); fail(err.message); });
+
+async function start() {
+  const gl = view.getContext('webgl2', {alpha: false, antialias: true, stencil: true, powerPreference: 'high-performance'});
+  if (!gl) throw Error('This browser cannot open the 3D walk. Turn on hardware acceleration or try a current browser. The map and place list still work.');
+  view.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics driver stopped the 3D view. Close other 3D tabs, then reload this page.'); });
+  const packed = __GEOMETRY__;
+  async function unpack(key, Type) {
+    const text = atob(packed[key]), bytes = new Uint8Array(text.length);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = text.charCodeAt(i);
+    delete packed[key];
+    return new Type(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  }
+  function build(vertex, fragment) {
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, '#version 300 es\n' + source); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+      gl.attachShader(program, s);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    const cache = {};
+    return {program, at: name => cache[name] ??= gl.getUniformLocation(program, name)};
+  }
+  const NEAR = .8, FAR = 3600;
+  const scene = build(`layout(location=0) in vec3 position; layout(location=1) in vec3 rgb; layout(location=2) in float kind;
+    uniform vec3 eye,rightAxis,upAxis,ahead; uniform vec2 focal; uniform bool evidence,shadow;
+    out vec3 color,rel;
+    void main(){
+      vec3 p=position*665.+vec3(759.,0.,512.);
+      if(shadow) p=vec3(p.x+.38*p.y,1.04,p.z-.28*p.y);
+      rel=p-eye;
+      float d=dot(rel,ahead);
+      gl_Position=vec4(focal*vec2(dot(rel,rightAxis),dot(rel,upAxis)),(d*${(FAR + NEAR).toFixed(1)}-${(2 * FAR * NEAR).toFixed(1)})/${(FAR - NEAR).toFixed(1)},d);
+      color=rgb;
+      if(evidence) color=kind<.5?vec3(.761,.784,.671):kind<1.5?vec3(.894,.643,.38):kind<2.5?vec3(0.,.486,.525):vec3(.6,.612,.655);
+    }`, `precision highp float; in vec3 color,rel; uniform bool shadow; out vec4 pixel;
+    void main(){
+      float haze=1.-exp(-pow(length(rel)/1900.,2.));
+      if(shadow){pixel=vec4(.055,.12,.105,.2*(1.-haze));return;}
+      vec3 n=normalize(cross(dFdx(rel),dFdy(rel)));
+      float light=.72+.27*max(0.,dot(n,normalize(vec3(-.55,1.,.42))))+.073*max(0.,n.y);
+      pixel=vec4(mix(color*light,vec3(.86,.9,.88),haze),1.);
+    }`);
+  // Sky and the unmodeled ground beyond the campus share one full-screen triangle.
+  const back = build(`uniform vec3 rightAxis,upAxis,ahead; uniform vec2 focal; out vec3 ray;
+    void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);ray=ahead+rightAxis*p.x/focal.x+upAxis*p.y/focal.y;gl_Position=vec4(p,1.,1.);}`,
+  `precision highp float; in vec3 ray; out vec4 pixel;
+    void main(){float y=normalize(ray).y;vec3 edge=vec3(.86,.9,.88);
+      pixel=vec4(y>0.?mix(edge,vec3(.52,.7,.79),pow(min(1.,y*1.5),.7)):mix(edge,vec3(.75,.79,.72),min(1.,-y*3.)),1.);}`);
+  const [faces, vertices, colors, kinds, surface] = await Promise.all([['faces', Uint32Array], ['vertices', Float32Array], ['colors', Uint8Array], ['kind', Uint8Array], ['surface', Uint8Array]].map(a => unpack(...a))), size = packed.leaves[0];
+  const mesh = gl.createVertexArray();
+  gl.bindVertexArray(mesh);
+  [[vertices, 3, gl.FLOAT, false], [colors, 3, gl.UNSIGNED_BYTE, true], [kinds, 1, gl.UNSIGNED_BYTE, false]]
+    .forEach(([array, n, type, unit], i) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, array, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, unit, 0, 0);
+    });
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, faces, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, surface, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 0, 0);
+  // The simple look stays available if this graphics driver cannot build the realistic one.
+  let rich = null, photos = [];
+  try {
+    photos = await Promise.all((packed.photos || []).map(async p => ({units: p.units, mean: p.mean, spots: p.spots,
+      image: await createImageBitmap(new Blob([Uint8Array.from(atob(p.jpeg), c => c.charCodeAt(0))], {type: 'image/jpeg'}), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'})})));
+  } catch (err) { console.warn('Generated textures only: ' + err.message); }
+  try { rich = realisticLook(gl, build, mesh, packed.normalIndices, NEAR, FAR, photos); photosUsed = rich.real; photos.forEach(p => p.image.close()); delete packed.photos; }
+  catch (err) { console.warn('Simple look only: ' + err.message); gl.bindFramebuffer(gl.FRAMEBUFFER, null); setLook(false); $('look').disabled = true; }
+  const [cast0, castN] = packed.cast, empty = gl.createVertexArray();
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
+
+  const tags = world.places.map(p => { const t = document.createElement('span'); t.className = 'tag'; t.textContent = p.name; t.style.visibility = 'hidden'; $('names').append(t); return t; });
+  let widths = tags.map(t => t.offsetWidth);
+  let quality = 1, last = 0, slow = 0, quick = 0, hud = 0;
+  alive = true; view.focus();
+  if (query.has('at')) { const i = clamp(Number(query.get('at')) - 1 || 0, 0, world.places.length - 1); picked = i; $('jump').onclick(); }
+  else if (!benchmark && !calm) { shot = {eye: [715, 520, 1330], yaw: 0, pitch: -.62}; fly(standing, 4200); }
+
+  function axes({yaw, pitch}) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), v = Math.sin(pitch), h = Math.cos(pitch);
+    return [[c, 0, s], [-s * v, h, c * v], [s * h, v, -c * h]];
+  }
+  function step(dt) {
+    if (keys.has('tl')) yaw -= 1.9 * dt;
+    if (keys.has('tr')) yaw += 1.9 * dt;
+    let f = keys.has('f') - keys.has('b') + stick[1], r = keys.has('r') - keys.has('l') + stick[0];
+    const n = Math.hypot(f, r);
+    if (n > .08 && !overview) {
+      const full = keys.has('run') || Math.hypot(...stick) > .97, speed = (full ? RUN : WALK) * dt * Math.min(1, n) / n;
+      f *= speed; r *= speed;
+      at = walker.move(at, Math.sin(yaw) * f + Math.cos(yaw) * r, -Math.cos(yaw) * f + Math.sin(yaw) * r);
+    }
+    const goal = world.eye + walker.floor(at), gap = goal - high;
+    high = Math.abs(gap) < .01 ? goal : high + gap * (1 - Math.exp(-12 * dt));
+    return keys.size > 0 || n > .08 || high !== goal;
+  }
+  function draw() {
+    const w = view.clientWidth, h = view.clientHeight;
+    if (!w || !h) return;
+    const ratio = benchmark ? 1 : Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2400000 / (w * h))) * quality;
+    const W = benchmark ? 1280 : Math.round(w * ratio), H = benchmark ? 720 : Math.round(h * ratio);
+    if (view.width !== W) view.width = W;
+    if (view.height !== H) view.height = H;
+    const clockS=calm?0:performance.now()/1000;
+    if(realistic && rich && !evidence) rich.select(lighting.value);
+    gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    const [right, up, ahead] = axes(shot);
+    // Fit both gates in portrait on arrival, returning to the usual lens on approach.
+    const gateView = clamp((shot.eye[2]-871)/30,0,1) * clamp((60-shot.eye[1])/35,0,1);
+    const normalF = 1.35 * Math.min(1, Math.max(W / H, .62));
+    const f = normalF + gateView * (Math.min(normalF, 1.02*W/H)-normalF), focal = [f * H / W, f];
+    const real = realistic && rich && !evidence, first = real ? rich.back : back, main = real ? rich.scene : scene;
+    for (const p of [first, main]) {
+      gl.useProgram(p.program);
+      if(real)gl.uniform1f(p.at('clockS'),clockS);
+      gl.uniform3fv(p.at('rightAxis'), right); gl.uniform3fv(p.at('upAxis'), up); gl.uniform3fv(p.at('ahead'), ahead); gl.uniform2fv(p.at('focal'), focal);
+      if (p === first) { gl.bindVertexArray(empty); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); }
+    }
+    gl.uniform3fv(main.at('eye'), shot.eye);
+    if (!real) { gl.uniform1i(scene.at('evidence'), evidence); gl.uniform1i(scene.at('shadow'), 0); }
+    gl.bindVertexArray(mesh); gl.drawElements(gl.TRIANGLES, evidence ? size : packed.normalIndices, gl.UNSIGNED_INT, 0);
+    if (real) gl.drawElements(gl.TRIANGLES, packed.leaves[1], gl.UNSIGNED_INT, packed.leaves[0] * 4);
+    if (!evidence && !real) {
+      gl.enable(gl.STENCIL_TEST); gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1i(scene.at('shadow'), 1);
+      gl.drawElements(gl.TRIANGLES, castN, gl.UNSIGNED_INT, cast0 * 4);
+      gl.drawElements(gl.TRIANGLES, packed.gateShadow[1], gl.UNSIGNED_INT, packed.gateShadow[0] * 4);
+      gl.depthMask(true); gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND);
+    }
+    updateTap(real,ahead);
+    if(real) rich.accents(shot.eye,right,up,ahead,focal,H,clockS,running);
+    label(w, h, right, up, ahead, focal);
+  }
+  function label(w, h, right, up, ahead, focal) {
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], used = [];
+    const above = overview || flight, spots = world.places.map((p, i) => {
+      const v = p.anchor.map((c, k) => c - shot.eye[k]);
+      return {p, i, v, far: Math.hypot(...v), z: dot(v, ahead)};
+    }).sort((a, b) => (b.p === target) - (a.p === target) || a.far - b.far);
+    let shown = 0;
+    for (const {p, i, v, far, z} of spots) {
+      const t = tags[i], x = (1 + focal[0] * dot(v, right) / z) * w / 2, y = (1 - focal[1] * dot(v, up) / z) * h / 2, half = widths[i] / 2 + 5;
+      let ok = z > 2 && x > half && x < w - half && y > 40 && y < h - 20;
+      if (!above && at[1] > 858 && p !== target && i !== 0) ok = false;
+      if (ok && !above && p !== target) ok = far < 330 && shown < 6 && !walker.hidden([shot.eye[0], shot.eye[2]], [p.anchor[0], p.anchor[2]], p.site);
+      if (ok) ok = !used.some(([a, b, c]) => Math.abs(a - x) < c + half && Math.abs(b - y) < 28);
+      t.classList.toggle('aim', p === target);
+      t.style.visibility = ok ? 'visible' : 'hidden';
+      if (ok) { used.push([x, y, half]); shown++; t.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; }
+    }
+  }
+  function info(now) {
+    if (now - hud < 120 && hud) return;
+    hud = now; drawMini();
+    const door = walker.door(at);
+    let best = null, gap = Infinity;
+    for (const p of world.places) {
+      const s = p.site === null ? null : world.sites[p.site];
+      let d = Math.hypot(p.anchor[0] - at[0], p.anchor[2] - at[1]);
+      if (s && !p.name.includes('entrance')) {
+        const dx = at[0] - s[0], dz = at[1] - s[1];
+        d = Math.hypot(Math.max(0, Math.abs(dx * s[4] + dz * s[5]) - s[2]), Math.max(0, Math.abs(-dx * s[5] + dz * s[4]) - s[3]));
+      }
+      if (d < gap) { gap = d; best = p; }
+    }
+    const name = overview ? 'Overview' : door ? door.name : gap < 90 ? 'Near ' + best.name : 'On campus';
+    if ($('near').textContent !== name) $('near').textContent = name;
+    const note = door ? 'Entrance only · the inside is not modeled' :
+      !overview && at[1] > 858 && Math.abs(at[0]-712)<48 ? 'Walk through the small gate beside the green doors' :
+      'Approximate model · scale unverified';
+    if ($('note').textContent !== note) $('note').textContent = note;
+    if (target) {
+      const dx = target.at[0] - at[0], dz = target.at[1] - at[1], d = Math.hypot(dx, dz);
+      const turn = Math.atan2(dx, -dz) - yaw;
+      $('guide').firstElementChild.style.transform = `rotate(${turn}rad)`;
+      const far = d < 22 ? 'You are here' : `About ${Math.ceil(d / WALK / 5) * 5} s walk in a straight line. Go around buildings.`;
+      if ($('aimFar').textContent !== far) $('aimFar').textContent = far;
+    }
+  }
+  function frame(now) {
+    queued = false;
+    if (!alive) return;
+    const gap = last ? now - last : 16, dt = Math.min(gap / 1000, .1);
+    let busy;
+    if (benchmark) busy = pace(now, gap);
+    else busy = $('sheet').open ? false : step(dt);
+    const goal = overview ? ABOVE : standing();
+    if (flight) {
+      const t = Math.min(1, (now - flight.start) / flight.time), e = t * t * (3 - 2 * t), a = flight.from, b = flight.to();
+      const mix = (u, v) => u + (v - u) * e, turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
+      shot = {eye: a.eye.map((v, i) => mix(v, b.eye[i])), yaw: a.yaw + turn * e, pitch: mix(a.pitch, b.pitch)};
+      if (t === 1) flight = null;
+      busy = true;
+    } else shot = goal;
+    // Lower the drawing resolution when frames stay slow, and recover carefully.
+    if (!benchmark && last && gap < 250) {
+      slow = gap > 36 ? slow + 1 : Math.max(0, slow - .5); quick = gap < 20 ? quick + 1 : 0;
+      if (slow > 18 && quality > .5) { quality = Math.max(.5, quality * .82); slow = 0; }
+      if (quick > 600 && quality < 1) { quality = Math.min(1, quality * 1.12); quick = 0; }
+    }
+    draw(); if (!busy) hud = 0; info(now);
+    last = busy ? now : 0;
+    clearTimeout(ambientTimer);
+    if (busy) wake();
+    else if(!benchmark && !calm && realistic && !evidence && !document.hidden && !$('sheet').open)
+      ambientTimer=setTimeout(wake,running?32:83);
+  }
+  wake = () => { if (!queued && alive) { queued = true; requestAnimationFrame(frame); } };
+  new ResizeObserver(() => { widths = tags.map(t => t.offsetWidth); wake(); }).observe(view);
+
+  // ---- ?bench walks a fixed route for 60 seconds at 1280 x 720 and reports frame times. ----
+  const loaded = performance.now(), times = [];
+  let went = 0, began = 0;
+  function pace(now, gap) {
+    const length = 60000;
+    if (!began) { began = now; $('help').hidden = true; $('bench').hidden = false; $('bench').textContent = 'Benchmark running for 60 seconds. Keep this tab in front.'; }
+    else times.push(gap);
+    if (document.hidden) { $('bench').textContent = 'Benchmark stopped because the tab was hidden. Reload to repeat.'; $('bench').dataset.done = 'hidden'; return false; }
+    if (now - began >= length) { report(); return false; }
+    went = (now - began) / 1000 * RUN;
+    let d = went;
+    for (let i = 1; i < world.route.length; i++) {
+      const [ax, az] = world.route[i - 1], [bx, bz] = world.route[i], n = Math.hypot(bx - ax, bz - az);
+      if (d <= n) {
+        at = [ax + (bx - ax) * d / n, az + (bz - az) * d / n];
+        const want = Math.atan2(bx - ax, az - bz), turn = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
+        yaw += turn * Math.min(1, gap / 300); break;
+      }
+      d -= n;
+    }
+    high = world.eye + walker.floor(at); shot = standing();
+    return true;
+  }
+  function report() {
+    const s = [...times].sort((a, b) => a - b), pick = q => s[Math.min(s.length - 1, Math.floor(s.length * q))], total = s.reduce((a, b) => a + b, 0);
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const result = {averageFps: +(1000 * s.length / total).toFixed(1), medianMs: +pick(.5).toFixed(1), p95Ms: +pick(.95).toFixed(1), worstMs: +pick(1).toFixed(1),
+      over33ms: s.filter(v => v > 34).length, frames: s.length, loadMs: Math.round(loaded),
+      heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
+      size: `${view.width}x${view.height}`, gpu: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown', cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory ?? null};
+    $('bench').textContent = 'Benchmark finished\n' + Object.entries(result).map(([k, v]) => `${k}: ${v}`).join('\n'); $('bench').dataset.done = JSON.stringify(result);
+  }
+  wake();
+}
+function wake() {}
+</script>
+</html>
