@@ -1,0 +1,30 @@
+name: Campus correction
+description: Something in the model is wrong, missing or in the wrong place
+labels: [campus]
+body:
+  - type: markdown
+    attributes:
+      value: Please don't attach photos or video that show people, number plates or private notices. A description, a sketch or a screenshot of the game is enough.
+  - type: input
+    id: place
+    attributes:
+      label: Where is it?
+      placeholder: Left of the Library entrance
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What does the game show, and what is really there?
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: How do you know?
+      options:
+        - I saw it myself recently
+        - I remember it
+        - From a public source, linked above
+    validations:
+      required: true
