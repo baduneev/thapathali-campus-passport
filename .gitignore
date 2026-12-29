@@ -1,0 +1,30 @@
+# Made by build.py
+/build/
+/dist/
+
+# Reference photos, video and audio stay on your own computer, because they show people and places.
+/references/
+/data/
+/models/
+/reports/
+/new_footage/
+*.[zZ][iI][pP]
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.[mM]4[aA]
+*.[wW][aA][vV]
+*.[hH][eE][iI][cC]
+*.[dD][nN][gG]
+
+# Tools and machine settings
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.env
+.env.*
+.vercel/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

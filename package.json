@@ -1,0 +1,17 @@
+{
+  "name": "thapathali-campus-passport",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A browser game that lets you walk through a 3D model of Thapathali Campus in Kathmandu",
+  "license": "MIT",
+  "repository": {"type": "git", "url": "git+https://github.com/baduneev/thapathali-campus-passport.git"},
+  "homepage": "https://thapathali-campus-exp-nb.vercel.app",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "build": "python build.py",
+    "start": "node tools/serve.js",
+    "test": "python tools/check_files.py && node tests/walker.test.js",
+    "test:walk": "node tests/walk.test.js",
+    "test:game": "node tests/game.test.js local"
+  }
+}
