@@ -1,0 +1,49 @@
+.mark{position:fixed;left:0;top:0;width:38px;height:38px;border-radius:50%;background:#fffefa;border:2px solid #1c514b;display:grid;place-items:center;box-shadow:0 2px 6px #24443650}
+.mark svg{width:22px;height:22px}.mark.aim{border-color:#ba541b;background:#ba541b}.mark.aim path{stroke:#fff}
+.mark path,.stamp path,#stamped path{fill:none;stroke:#1c514b;stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}
+/* Too faint to see, but the browser draws these while loading. Below about .004 it skips them and freezes after Start. */
+body.title>:not(#view):not(#welcome){opacity:.01;will-change:opacity}
+#quest{position:fixed;left:16px;bottom:72px;width:min(400px,calc(100vw - 32px));padding:14px 16px;border-top:4px solid #ba541b}
+#quest h2{margin:0;font-size:14px;font-weight:600;color:#a3450f}
+#quest p{margin:2px 0;font-size:18px;font-weight:600;line-height:1.300;letter-spacing:-.01em}
+#quest small{display:block;color:#50615e;font-size:14px}
+#answers{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#answers button:disabled{opacity:.45;text-decoration:line-through;cursor:default}
+kbd{font:600 12px/1 inherit;border:1px solid #c8cec7;border-radius:4px;padding:2px 5px;margin-right:8px;color:#50615e}
+#stamped{position:fixed;left:50%;top:38%;width:150px;height:150px;margin:-75px;border-radius:50%;border:6px double #ba541b;background:#fffefae6;display:grid;place-items:center;opacity:0;pointer-events:none}
+#stamped svg{width:84px;height:84px}#stamped path{stroke:#ba541b;stroke-width:1.500}
+#stamped.hit{animation:hit 1.500s ease-out}
+@keyframes hit{0%{opacity:0;transform:scale(1.900) rotate(-4deg)}14%{opacity:1;transform:scale(1) rotate(-11deg)}75%{opacity:1;transform:rotate(-11deg)}to{opacity:0;transform:rotate(-11deg)}}
+#welcome{width:min(520px,calc(100vw - 24px));padding:30px 32px 24px}
+#welcome::backdrop{background:linear-gradient(90deg,#17302c80,#17302c00 70%)}
+#welcome h1{font-size:clamp(30px,6vw,42px);line-height:1.050;letter-spacing:-.03em;font-weight:680;color:#1c514b;text-wrap:balance}
+#welcome .ne{font-size:19px;color:#a3450f;margin:4px 0 14px}
+#welcome p{margin:0 0 14px;font-size:16px}
+#welcome .keys{font-size:14px;color:#50615e;border-top:1px solid #d9ddd5;padding-top:12px;margin:18px 0 0}
+#welcome .keys+p{font-size:13px;color:#50615e;margin:8px 0 0}
+#start{display:flex;gap:10px;flex-wrap:wrap}#start .go{padding:0 22px;font-size:16px;min-height:48px}#start button{min-height:48px}
+#loading{height:8px;border-radius:4px;background:#dfe5de;overflow:hidden}#loading i{display:block;height:100%;width:0;background:#ba541b}
+#loadText{font-size:14px!important;color:#50615e;margin:6px 0 0!important}
+#book header+p{margin:0;padding:0 18px 12px;color:#3c504d}
+#pages{list-style:none;margin:0;padding:3px 18px 12px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;overflow:auto;max-height:calc(100dvh - 210px)}
+.stamp{width:100%;height:100%;min-height:76px;display:grid;grid-template-columns:54px 1fr;column-gap:12px;text-align:left;padding:10px;align-content:center}
+.stamp i{grid-row:span 2;width:54px;height:54px;border-radius:50%;border:2px dashed #b9c1b8;display:grid;place-items:center;align-self:center}
+.stamp svg{width:28px;height:28px}.stamp path{stroke:#7f8c87}
+.stamp.got i{border:4px double #ba541b;transform:rotate(-9deg)}.stamp.got path{stroke:#ba541b}
+.stamp b{align-self:end;font-size:15px}.stamp small{color:#50615e;font-weight:400;font-size:13px;line-height:1.300}
+#book footer{padding:4px 18px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:#50615e}
+#stamps{font-variant-numeric:tabular-nums;margin-left:6px}
+@media(max-width:760px){
+  #quest{bottom:172px;padding:11px 13px}#quest p{font-size:16px}#answers button{padding:0 11px}kbd{display:none}
+  #look{display:none}#pages{grid-template-columns:1fr}#welcome{padding:22px 20px 18px}
+  .asking #help{display:none}
+}
+@media(min-width:1000px){#welcome{margin-left:6vw}}
+@media(min-width:761px) and (max-width:1099px){#guide{top:102px}}
+@media(max-width:999px) and (min-height:481px){#welcome{margin-bottom:14px}}
+@media(pointer:coarse) and (min-width:761px) and (min-height:481px){#quest{bottom:170px}}
+@media(max-height:480px){
+  #quest{left:auto;right:10px;bottom:66px;width:min(400px,calc(100vw - 170px));padding:9px 12px}#quest p{font-size:16px}#answers{margin-top:6px}
+  .asking #guide,.asking #help{display:none}#welcome{padding:16px 22px 12px;width:min(640px,calc(100vw - 24px))}#welcome h1{font-size:28px}#welcome .ne{margin:0 0 6px;font-size:16px}#welcome p{margin:0 0 8px;font-size:14px}#welcome .keys{margin:10px 0 0;padding-top:8px}
+}
+@media(prefers-reduced-motion:reduce){#stamped.hit{animation:none}}
