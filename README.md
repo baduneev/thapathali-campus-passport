@@ -65,7 +65,7 @@ Please don't attach recordings, or photos that show people or number plates.
 
 - Distances come from a campus plan and photos, not from a survey. One plan unit is taken as about 0.16 m.
 - Every door is an entrance only. You can't go inside the buildings.
-- Tested in Chrome and Edge on Windows. Firefox, Safari and real phones still need testing.
+- Tested in Chrome and Edge on Windows, and at phone and tablet sizes with simulated touch. Firefox, Safari and real phones still need testing.
 
 ## Licence
 

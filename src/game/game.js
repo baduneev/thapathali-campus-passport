@@ -121,7 +121,7 @@ const game = (() => {
     progress(part) { $('loading').firstElementChild.style.width = Math.round(part * 100) + '%'; $('loadText').textContent = part < 1 ? `Loading the campus, ${Math.round(part * 100)}%` : 'Preparing the view'; },
     ready(skip) {
       count();
-      if (skip) { document.body.classList.remove('title'); $('welcome').onclose = null; if ($('welcome').open) $('welcome').close(); playing = !benchmark; return; }
+      if (skip) { document.body.classList.remove('title'); $('welcome').onclose = null; if ($('welcome').open) $('welcome').close(); playing = resumed ? resumed.playing : !benchmark; if (resumed && playing) next(); return; }
       $('loading').hidden = $('loadText').hidden = true;
       $('play').hidden = $('roam').hidden = false;
       if (done.size && done.size < STOPS.length) $('play').textContent = `Continue, ${done.size} of ${STOPS.length} stamps`;

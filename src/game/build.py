@@ -193,7 +193,7 @@ def main():
     page = swap(page, "'names', 'guide', 'legend'", "'names', 'guide'")
     page = swap(page, "  alive = false; $('fail').hidden = false;", "  alive = false; game.failed(); $('fail').hidden = false;")
     page = swap(page, "· M for places'", "· M for places · P for passport'")
-    page = swap(page, "const known = {", "$('keys').textContent = touch ? 'Use the left pad to walk and drag the scene to look around.' : 'Walk with W A S D or the arrow keys. Drag to look, hold Shift to run.';\nif (!query.has('at') && !benchmark) $('welcome').showModal(); else document.body.classList.remove('title');\nconst known = {")
+    page = swap(page, "const known = {", "$('keys').textContent = touch ? 'Left pad walks, push further to run. Drag the scene to look.' : 'Walk with W A S D or the arrow keys. Drag to look, hold Shift to run.';\nif (!query.has('at') && !benchmark && !resumed) $('welcome').showModal(); else document.body.classList.remove('title');\nconst known = {")
     page = swap(page, 'function setOverview(on) {', 'function setOverview(on, time = 1400) {')
     page = swap(page, 'standing(), 1400);', 'standing(), time);')
     page = swap(page, 'let shot = standing();', 'const WELCOME = innerWidth < 1000 ? {eye: [735, 420, 1150], yaw: 0, pitch: -.95} : {eye: [600, 250, 1120], yaw: .1, pitch: -.5};\nlet shot = standing();')
@@ -204,14 +204,20 @@ def main():
     page = swap(page, '[faces, vertices, colors, kinds, surface]', '[faces, vertices, colors, surface]')
     page = swap(page, ', [kinds, 1, gl.UNSIGNED_BYTE, false]]', ']')
     page = swap(page, "new Blob([Uint8Array.from(atob(p.jpeg), c => c.charCodeAt(0))], {type: 'image/jpeg'})", "new Blob([await get(p.file)], {type: 'image/jpeg'})")
-    page = swap(page, "else if (!benchmark && !calm) { shot = {eye: [715, 520, 1330], yaw: 0, pitch: -.62}; fly(standing, 4200); }", "else if (!benchmark) { overview = true; shot = WELCOME; }")
+    page = swap(page, "else if (!benchmark && !calm) { shot = {eye: [715, 520, 1330], yaw: 0, pitch: -.62}; fly(standing, 4200); }", "else if (resumed) { ({at, yaw, pitch} = resumed); high = world.eye + walker.floor(at); shot = standing(); lighting.value = resumed.light; }\n  else if (!benchmark) { overview = true; shot = WELCOME; }")
+    # Phones often stop a page's graphics when another app is opened. Come back to the same spot instead of ending the game.
+    page = swap(page, "benchmark = query.has('bench');", "benchmark = query.has('bench');\n" + (HERE / 'return.js').read_text(encoding='utf-8').rstrip())
+    page = swap(page, "e.preventDefault(); fail('The graphics driver stopped the 3D view. Close other 3D tabs, then reload this page.');",
+                "e.preventDefault(); if (!comeBack()) fail('The graphics driver stopped the 3D view. Close other 3D tabs, then reload this page.');")
+    page = swap(page, '  if (!gl) throw', "  if (!window.DecompressionStream) throw Error('This browser is too old for the 3D walk. Update it, then try again. The map and place list still work.');\n  if (!gl) throw")
+    page = swap(page, 'Left pad walks. Drag the scene to look around.', 'Left pad walks, push further to run. Drag the scene to look.')
     # Rehearse the first moving frames behind the loading screen. The graphics chip prepares them there, not after Start is pressed.
     a = page.rindex('  wake();\n}')
     page = page[:a] + """  if (!benchmark) {
     const from = shot, above = overview;
     for (const [seen, aloft] of [[standing(), false], [from, above]]) for (const share of [.72, 1]) { shot = seen; overview = aloft; quality = share; draw(); }
   }
-  game.ready(query.has('at') || benchmark);
+  game.ready(query.has('at') || benchmark || resumed);
 """ + page[a:]
     page = cut(page, '    const real = realistic && rich && !evidence, first', '    updateTap(real,ahead);', (HERE / 'draw.js').read_text(encoding='utf-8') + '''    if (!real) {
       gl.enable(gl.STENCIL_TEST); gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1i(scene.at('shadow'), 1);
@@ -221,7 +227,7 @@ def main():
     }
 ''')
     page = cut(page, '    // Lower the drawing resolution when frames stay slow', '    draw(); if (!busy) hud', (HERE / 'pace.js').read_text(encoding='utf-8'))
-    page = swap(page, 'let quality = 1, last = 0,', 'let motion = Math.min(1, Math.sqrt(1400000 / (view.clientWidth * view.clientHeight * Math.min(devicePixelRatio || 1, 1.5) ** 2))), patience = 240, movedAt = -1e9, facing = [0, 0], resting = 2;\n  let quality = 1, last = 0,')
+    page = swap(page, 'let quality = 1, last = 0,', 'let motion = Math.min(1, Math.sqrt(1400000 / (view.clientWidth * view.clientHeight * Math.min(devicePixelRatio || 1, 1.5) ** 2))), patience = 240, movedAt = -1e9, facing = [0, 0], resting = touch ? 3 : 2;      // phones save their battery while the visitor stands still\n  const LOWEST = touch ? .45 : .6;\n  let average = 16, settle = 0, trial = 0, trialGap = 0, capped = 0;\n  let quality = 1, last = 0,')
     page = swap(page, "!walker.hidden([shot.eye[0], shot.eye[2]], [p.anchor[0], p.anchor[2]], p.site)", '!veiled(p, i)')
     # Start geometry, optional visibility data and JPEG decoding in the same network wave.
     a = page.index('    photos = await Promise.all(')

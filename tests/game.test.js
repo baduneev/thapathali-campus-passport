@@ -15,6 +15,10 @@ const server = http.createServer((q, a) => {
     a.writeHead(200, {'content-type':'text/javascript'});
     return a.end(fs.readFileSync(file,'utf8').replace('worker = new Worker(', "throw Error('Workers unavailable');worker = new Worker("));
   }
+  if (q.headers.referer?.includes('nochip') && path.basename(file).startsWith('app.')) {
+    a.writeHead(200, {'content-type':'text/javascript'});
+    return a.end(fs.readFileSync(file,'utf8').replace('const chip = readClock();','const chip = 0;'));
+  }
   a.writeHead(200, {'content-type': types[path.extname(file)] || 'application/octet-stream'}); fs.createReadStream(file).pipe(a);
 });
 (async () => {
@@ -27,19 +31,22 @@ const server = http.createServer((q, a) => {
       for (const [w, h] of sizes) {
         const p = await b.page('', {w, h, mobile: true}); await p.until('typeof game === "object"'); await p.run('game.done.clear()'); await p.cmd('Page.reload'); await sleep(400); await p.until('alive && !play.hidden', 40000);
         assert(await p.run('welcome.getBoundingClientRect().height <= innerHeight && welcome.scrollHeight <= welcome.clientHeight + 1 && welcome.getBoundingClientRect().left >= 0'), 'welcome ' + w); await shot(p, 'phone-welcome-' + w);
-        await p.run('play.click()'); await p.until('!flight && !overview && !quest.hidden'); await p.run('help.hidden=true;STOPS[0].id;0');
-        await shot(p, 'phone-play-' + w);
-        const bad = await p.run(`['where','map','bar','stick','quest','guide'].map(i=>[i,$(i).getBoundingClientRect()]).flatMap(([i,a],k,all)=>[
+        await p.run('play.click()'); await p.until('!flight && !overview && !quest.hidden');         await shot(p, 'phone-play-' + w);
+        const layout = () => p.run(`['where','map','bar','stick','quest','guide','help'].map(i=>[i,$(i).getBoundingClientRect()]).flatMap(([i,a],k,all)=>[
           ...($(i).checkVisibility()&&(a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)?[i+' off screen']:[]),
           ...all.slice(k+1).filter(([,b])=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom).map(([j])=>i+' over '+j)])`);
-        assert.deepEqual(bad, [], w + '×' + h);
-        await p.run('answers.children[0].click(); passport.click()'); assert(await p.run('book.open && book.getBoundingClientRect().right <= innerWidth && pages.scrollWidth <= pages.clientWidth')); await shot(p, 'phone-book-' + w);
+        assert.deepEqual(await layout(), [], w + '×' + h);
+        assert.deepEqual(await p.run(`[...document.querySelectorAll('button,select')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().height<44).map(e=>e.id||e.textContent)`), [], 'small buttons ' + w);
+        await p.run('answers.children[0].click()'); await sleep(200); await shot(p, 'phone-stamp-' + w);
+        assert(await p.run(`(()=>{const s=$('stamped'),r=quest.getBoundingClientRect(),x=s.offsetLeft,y=s.offsetTop;return x+s.offsetWidth<=r.left||y+s.offsetHeight<=r.top||x>=r.right})()`), 'the stamp covers the answer ' + w);
+        await p.run('answers.firstElementChild.click()'); await sleep(200); assert(await p.run('help.checkVisibility() && guide.checkVisibility()')); assert.deepEqual(await layout(), [], 'walking ' + w + '×' + h);
+        await p.run('passport.click()'); assert(await p.run('book.open && book.getBoundingClientRect().right <= innerWidth && pages.scrollWidth <= pages.clientWidth')); await shot(p, 'phone-book-' + w);
         assert.deepEqual(p.errors, []); await p.close();
       }
     };
   const checks = {
-    'phone upright: fits and nothing overlaps': phones([[375, 812], [360, 640]]),
-    'phone sideways and tablet: fits and nothing overlaps': phones([[812, 375], [768, 1024]]),
+    'phone upright: fits and nothing overlaps': phones([[375, 812], [360, 640], [320, 568]]),
+    'phone sideways and tablet: fits and nothing overlaps': phones([[812, 375], [740, 360], [915, 412], [768, 1024], [1180, 820]]),
     async 'whole game: welcome, ten stamps, finish, saved, start again'(b) {
       const p = await b.page(); await p.until('alive && !play.hidden', 40000);
       assert(await p.run('welcome.open && realistic && photosUsed')); await shot(p, 'welcome');
@@ -110,6 +117,33 @@ const server = http.createServer((q, a) => {
     await p.until('alive && realistic && photosUsed');
     assert.equal(await p.run("view.getContext('webgl2').getError()"),0);
     assert.deepEqual(p.errors,[]); await p.close();
+  };
+  if (local) checks['weak phones draw fewer pixels, phones limited to 30 frames keep full sharpness'] = async b => {
+    // The pretend clock gives each frame a length that depends on how sharp the last one was.
+    for (const [name, cost, right] of [['limited', '1000/30', 's => s === 1'], ['weak', 'sharpness > .5 ? 50 : 1000/30', 's => s < .5'], ['very weak', '400', 's => s < .5']]) {
+      const p = await b.page('?at=1&nochip', {w: 360, h: 640, mobile: true, calm: true}); await p.until('alive && !quest.hidden');
+      await p.run(`window.realRAF = requestAnimationFrame.bind(window); window.n = 0; window.t = performance.now(); window.requestAnimationFrame = cb => realRAF(() => { n++; t += ${cost}; cb(t); }); keys.add('tr'); wake(); 0`);
+      await p.until('n >= 260', 30000); const sharp = await p.run('sharpness'); assert(eval(right)(sharp), name + ' ended at ' + sharp); assert.deepEqual(p.errors, []); await p.close();
+    }
+  };
+  checks['losing the graphics brings the visitor back to the same spot, but never in a loop'] = async b => {
+    const lose = () => p.run("setTimeout(() => view.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(), 50); window.old = true; 0");
+    const p = await b.page('', {w: 390, h: 844, mobile: true}); await p.until('alive && !play.hidden', 40000); await p.run('play.click()'); await p.until('!flight && !overview');
+    await p.run("lighting.value = 'golden'; at = [716.5, 859.1]; yaw = .5; wake()"); await sleep(300); await lose();
+    await p.until('typeof game === "object" && !window.old && alive', 40000);
+    assert(await p.run("!welcome.open && game.playing && at[0] === 716.5 && at[1] === 859.1 && yaw === .5 && lighting.value === 'golden'"));
+    await lose(); await p.until(`!$('fail').hidden`); assert.deepEqual(p.errors, []); await p.close();
+  };
+  checks['two thumbs walk and look together, and buttons clear a notch'] = async b => {
+    const p = await b.page('?at=1', {w: 844, h: 390, mobile: true}); await p.until('alive');
+    await p.cmd('Emulation.setSafeAreaInsetsOverride', {insets: {top: 0, left: 47, right: 47, bottom: 21}}); await sleep(200);
+    assert(await p.run(`['where','map','bar','stick'].every(i => { const r = $(i).getBoundingClientRect(); return r.left >= 47 && innerWidth - r.right >= 47 && innerHeight - r.bottom >= 21; })`));
+    const [x, y] = await p.run(`(() => { const r = $('stick').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    const finger = (type, ...points) => p.cmd('Input.dispatchTouchEvent', {type, touchPoints: points.map(([id, x, y]) => ({id, x, y}))});
+    await finger('touchStart', [1, x, y]); await finger('touchMove', [1, x, y + 50]); await sleep(300); await finger('touchStart', [1, x, y + 50], [2, 500, 150]);
+    for (let i = 1; i <= 8; i++) { await finger('touchMove', [1, x, y + 50], [2, 500 - i * 8, 150]); await sleep(20); }
+    assert(await p.run('at[1] > 905 && yaw > .2')); await finger('touchEnd'); await sleep(600);
+    const still = await p.run('at'); await sleep(200); assert.deepEqual(await p.run('at'), still); assert.deepEqual(p.errors, []); await p.close();
   };
   checks['worker textures, idle overview and return to walking'] = async b => {
     const p=await b.page('?at=1');

@@ -48,6 +48,7 @@ Positions are in **plan units**: `x` runs right on the campus plan, `z` runs dow
 - `load.js` fetches the model while the title screen shows.
 - `view.js` and `draw.js` skip whatever can't be seen.
 - `pace.js` lowers the resolution for a moment when the graphics chip falls behind.
+- `return.js` brings the visitor back to the same spot when a phone stops the page's graphics.
 - `screen.js` handles the picture buffers.
 
 The build also refuses to publish certain words, such as restroom labels and maintenance notes.
