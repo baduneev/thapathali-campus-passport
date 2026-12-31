@@ -203,7 +203,7 @@ function realisticLook(gl, build, mesh, count, NEAR, FAR, photos = []) {
     }
     void main(){
       float dist=length(rel); vec3 view=rel/dist, n=normalize(cross(dFdx(rel),dFdy(rel))), base=pow(color,vec3(2.2)); base=mix(vec3(dot(base,vec3(.3,.55,.15))),base,color.g>.5&&color.b<.45?1.12:.86)*.7;
-      int m=int(info.x+.5); int laid=m-16; if(laid>=0)m=0; bool vehicleGlass=m==15; if(vehicleGlass)m=7; float a=info.y*${(Math.PI / 512).toFixed(8)};
+      int m=int(info.x+.5); bool water=m==255; int laid=water?-1:m-16; if(water||laid>=0)m=0; bool vehicleGlass=m==15; if(vehicleGlass)m=7; float a=info.y*${(Math.PI / 512).toFixed(8)};
       vec3 A=vec3(cos(a),0.,sin(a)),B=vec3(-A.z,0.,A.x),t=abs(dot(n,A))<abs(dot(n,B))?A:B,b=vec3(0.,1.,0.);
       bool level=n.y>.72; vec2 uv=vec2(dot(spot,t),spot.y);
       if(m==8){b=abs(t.x-A.x)<.001?B:A;uv=vec2(dot(spot,t),dot(spot,b));}
@@ -278,6 +278,35 @@ function realisticLook(gl, build, mesh, count, NEAR, FAR, photos = []) {
       if(m==5) base*=mix(vec3(1.),vec3(1.39,1.02,.69),smoothstep(.47,.74,far.a));
       base*=tone;
       vec3 N=normalize(n+bump*((x.r*2.-1.)*t+(x.g*2.-1.)*b)*(m==7?0.:1.)+slope*.5);
+      float film=0.;
+      if(water){
+        // Standing water, seen through to its bed. Weed and silt shift with the view, so they lie below the surface. All of it is a guess.
+        float deep=spot.y<0.?1.5:.3; vec2 down=view.xz/max(.35,-view.y)*deep;
+        vec4 murk=texture(tiles,vec3(spot.xz/23.,6.)),bed=texture(tiles,vec3((spot.xz+down)/9.,6.)),weed=texture(tiles,vec3((spot.xz+down*.55)/5.,5.)),patches=texture(tiles,vec3((spot.xz+down*.55)/31.+.4,6.));
+        base=mix(vec3(.035,.032,.017),vec3(.095,.08,.045),bed.b);
+        base=mix(base,mix(vec3(.018,.04,.01),vec3(.07,.125,.028),weed.b),smoothstep(.44,.56,patches.b)*mix(.55,.95,smoothstep(.2,.7,weed.a)));
+        base*=mix(.7,1.,murk.b);
+        if(deep>1.&&dist<34.){
+          // Mosquito larvae, about twice life size. Each hangs still, then wriggles to a new spot.
+          vec2 cell=floor(spot.xz/.42); vec3 h=fract(sin(vec3(dot(cell,vec2(12.99,78.23)),dot(cell,vec2(39.35,11.14)),dot(cell,vec2(73.16,52.24))))*4375.85);
+          float turn=clockS/(5.+9.*h.x)+h.y*7.,go=fract(turn)*(5.+9.*h.x),dash=smoothstep(0.,.7,go),busy=clockS>0.?smoothstep(0.,.1,go)*(1.-smoothstep(.55,.8,go)):0.;
+          vec2 last=fract(h.xy*17.+floor(turn)*vec2(.618,.414)),next=fract(h.xy*17.+(floor(turn)+1.)*vec2(.618,.414));
+          vec2 q=mod(spot.xz,.42)-.21-(mix(last,next,dash)-.5)*.2; float way=6.283*(h.z+.3*mix(last.x,next.x,dash));
+          q=mat2(cos(way),-sin(way),sin(way),cos(way))*q; q.y+=.028*busy*sin(q.x*48.-clockS*24.)+.006*sin(q.x*30.+h.x*6.);
+          float thick=mix(.006,.012,smoothstep(-.05,.05,q.x))+.007*smoothstep(.02,.0,abs(q.x-.045)),gap=length(vec2(max(abs(q.x)-.055,0.),q.y))-thick,edge=dist*.0008;
+          float here=step(.66,h.z*.45+murk.b*.75)*(1.-smoothstep(24.,34.,dist));
+          base=mix(base,vec3(.2,.165,.1),here*.85*(1.-smoothstep(-edge,edge,gap)));
+        }
+        // Algae lies on top and dulls the reflection.
+        film=smoothstep(.55,.66,murk.a*.6+texture(tiles,vec3(spot.xz/4.,6.)).b*.4);
+        base=mix(base,mix(vec3(.075,.11,.022),vec3(.14,.17,.045),weed.b),film*.85);
+        N=normalize(vec3((murk.r-.5)*.12,1.,(murk.g-.5)*.12));
+      }
+      else if(m!=0&&spot.y<-.45&&spot.y>-3.3&&abs(n.y)<.5&&spot.x>781.&&spot.x<1004.&&spot.z>655.&&spot.z<778.){
+        // Walls of the open drain: wet above the water, with moss in patches.
+        float up=spot.y+3.2,damp=1.-smoothstep(.35,1.1,up+(x.a-.5)*.7),grime=texture(tiles,vec3(uv/vec2(13.,6.),6.)).b,moss=smoothstep(.4,.6,grime*.7+x.a*.3+.2-up*.13);
+        base=mix(base,mix(vec3(.03,.055,.014),vec3(.09,.125,.035),x.b),moss*.85)*mix(1.,.36,damp);
+      }
       float direct=lit(m==10?spot+SUN*2.6:spot+n*.55),sunny=max(dot(N,SUN),0.)*step(0.,dot(n,SUN));
       if(m==6||m==5) sunny=mix(sunny,.55,.45);
       if(m==10){sunny=.62;N=normalize(vec3(0.,1.,0.)+n*.5);}
@@ -303,6 +332,10 @@ function realisticLook(gl, build, mesh, count, NEAR, FAR, photos = []) {
       if(metal>0.){
         vec3 r=reflect(view,N); float f=.35+.5*pow(1.-max(dot(-view,N),0.),3.);
         c+=metal*base*(sky(vec3(r.x,abs(r.y),r.z))*f*(1.-.6*shut)+beam*.9*pow(max(dot(r,SUN),0.),34.)*direct);
+      }
+      if(water){
+        vec3 r=reflect(view,N); float f=.08+.8*pow(1.-max(dot(-view,N),0.),3.);
+        c+=sky(vec3(r.x,abs(r.y),r.z))*f*(1.-.7*shut)*(1.-.85*film)+beam*1.4*(1.-film)*pow(max(dot(r,SUN),0.),60.)*direct;
       }
       if(m==9){
         vec3 r=reflect(view,n); float f=.05+.6*pow(1.-max(dot(-view,n),0.),4.);

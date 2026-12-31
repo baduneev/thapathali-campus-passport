@@ -10,7 +10,7 @@ from campus.grounds import roads as R
 
 SITE=(967,539,355,218,-63.7,34)       # the workshop, as added in build.py
 LAWN=-1.45                            # about 0.35 m below the road at the model's unverified scale
-DRAIN=-4.2
+DRAIN=-3.2                            # water level, just above the distant ground sheet at -3.5
 KERB,BANK=19,22.9                     # drain edges, measured from the road's centre line
 START,END=-96,128                     # past the workshop corner and the bush planter
 CORNER=SITE[3]/2
@@ -70,7 +70,7 @@ def draw():
     P.group('Workshop lawn and roadside drain')
     q,_=road()
     P.surface(GRASS,LAWN,'9fb573',3,5)
-    R.strip(q,KERB-.05,BANK+.05,DRAIN,'4a4d48')
+    R.strip(q,KERB-.05,BANK+.05,DRAIN,R.WATER)
     R.strip(q,16,KERB,-.4,'b9b5a8',1.15)                       # worn kerb, just above the asphalt
     step=np.linalg.norm(q[1]-q[0])
     for i in range(6,len(q)-2,max(1,round(16/step))):

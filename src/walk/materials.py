@@ -6,11 +6,13 @@ import colorsys
 import numpy as np
 
 PLAIN, PLASTER, BRICK, ASPHALT, CONCRETE, GRASS, FOLIAGE, GLASS, ROOF, GLOSS, CARD, STONE, SLATE, BARK, PETAL = range(15)
+WATER = 255          # 15 is vehicle glass, and the wall pictures count up from 16
 BRICKS = {'b0563f', 'b25b43', 'a75241', '96402f', '9c4c39', 'a84c39', '9a4034', 'a4603f', 'b8674c', 'cc8064', '7c4430'}
 ROADS = {'777f7c', '848781', '9c9f99', '6f7673'}
 METAL_ROOFS = {'c3c8bc', 'e4e3d5', '87949c', '8a8781', '6f8fa8', '4d86bb', '6f9cc4', '7896ad'}
 SLABS = {'8b8980', 'b7b6b0', 'b4b5b3', 'bcb9ae', 'b1b2ac', 'c1bfb8'}          # garden terrace and straight path
 YARD = {'c7c1b6', 'ccc7bf', 'd8d0c3', 'd0cabe', 'bdb8ae', 'a59e92'}                  # paving by the study shelter
+DRAINS = {('Road edges and drains', '4b5a55'), ('Workshop lawn and roadside drain', '4b5a55')}      # group and colour of the water
 GREEN = ('Schematic planting', 'Workshop · shaded seating', 'Bike parking · steel canopy')
 PAINTED = ('Wall paintings', 'Boundary wall', 'Entry arch', 'Guard post', 'Wash basin', 'Saraswati', 'Study shelter',
            'Workshop entrance', 'Generator shelter', 'Street edge', 'Library back stairs', 'Covered table tennis')
@@ -74,6 +76,8 @@ def assign(vertices, faces, colors, kind, groups, smooth=()):
                 m[lie < .5] = STONE
             if name.startswith('Gate garden') and hexa in SLABS or name.startswith(('Study shelter', '7 Canteen')) and hexa in YARD:
                 m[lie > (.7 if name.startswith('Gate') else -1)] = SLATE      # small slabs share corners with their edges
+            if (name, hexa) in DRAINS:
+                m[:] = WATER
             out[np.arange(start, start + count)[pick]] = m
     # Rounded shapes carry a shared normal per vertex, packed into two bytes. Zero means flat.
     normal = np.zeros((len(v), 3))

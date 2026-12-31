@@ -17,6 +17,7 @@ PARKING=[(709,786),(627,800),(432,791)]
 YARD=[(1199,324),(1204,321.5),(1277,364),(1275,390),(1266,412),(1221,412)]      # open garage front
 CARS=[(488,359),(672,329),(568,552),(482,535)]
 ASPHALT,YELLOW,WHITE,CONCRETE,DARK,GREEN='777f7c','efc777','f4f1e6','c1beb2','3f4644','2a7d57'
+WATER='4b5a55'                        # shallow water in the roadside drains. materials.py knows it by this colour.
 
 
 def smooth(path,step=2.5,most=45):
@@ -148,10 +149,10 @@ def draw():
     group('Road edges and drains')
     # F Block side: open drain, worn concrete kerb
     q=between(road,(1183,478),(1012,792))
-    strip(q,-18.4,-16.7,.53,DARK);strip(q,-21.6,-18.4,.22,'b3b0a4',1.0)
+    strip(q,-18.4,-16.7,.53,WATER);strip(q,-21.6,-18.4,.22,'b3b0a4',1.0)
     # C Block gutter, and E Block's slabs and gutter
-    strip(between(road,(1022,243),(1186,331)),-17.8,-16.7,.53,DARK)
-    q=between(road,(842,480),(935,287));strip(q,-18,-16.7,.53,DARK);slabs(q,-24.5,-18,.5)
+    strip(between(road,(1022,243),(1186,331)),-17.8,-16.7,.53,WATER)
+    q=between(road,(842,480),(935,287));strip(q,-18,-16.7,.53,WATER);slabs(q,-24.5,-18,.5)
     # Green kerb, grass and small shrubs along the workshop
     q=between(road,(810,545),(921,316));strip(q,21.3,22.3,.2,GREEN,1.5);strip(q,22.3,27,.2,'8fac63',.35)
     for i,(x,z) in enumerate(shift(q,24.6)[6::11]):
