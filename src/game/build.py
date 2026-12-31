@@ -193,7 +193,7 @@ def main():
     page = swap(page, "'names', 'guide', 'legend'", "'names', 'guide'")
     page = swap(page, "  alive = false; $('fail').hidden = false;", "  alive = false; game.failed(); $('fail').hidden = false;")
     page = swap(page, "· M for places'", "· M for places · P for passport'")
-    page = swap(page, "const known = {", "$('keys').textContent = touch ? 'Left pad walks, push further to run. Drag the scene to look.' : 'Walk with W A S D or the arrow keys. Drag to look, hold Shift to run.';\nif (!query.has('at') && !benchmark && !resumed) $('welcome').showModal(); else document.body.classList.remove('title');\nconst known = {")
+    page = swap(page, "const known = {", "$('keys').textContent = touch ? 'Left pad walks, push further to run. Drag the scene to look.' : 'Walk with W A S D or the arrow keys. Drag to look, hold Shift to run, press Space to jump.';\nif (!query.has('at') && !benchmark && !resumed) $('welcome').showModal(); else document.body.classList.remove('title');\nconst known = {")
     page = swap(page, 'function setOverview(on) {', 'function setOverview(on, time = 1400) {')
     page = swap(page, 'standing(), 1400);', 'standing(), time);')
     page = swap(page, 'let shot = standing();', 'const WELCOME = innerWidth < 1000 ? {eye: [735, 420, 1150], yaw: 0, pitch: -.95} : {eye: [600, 250, 1120], yaw: .1, pitch: -.5};\nlet shot = standing();')
@@ -248,12 +248,12 @@ def main():
     page = swap(page, 'clearTimeout(ambientTimer);', 'cancelAnimationFrame(ambientTimer);')
     page = swap(page, 'ambientTimer=setTimeout(wake,running?32:83);', '{ let n = resting - 1; const pause = () => { if (--n > 0) ambientTimer=requestAnimationFrame(pause); else wake(); }; ambientTimer=requestAnimationFrame(pause); }')
     # Steps ease in and out instead of jumping to full speed.
-    page = cut(page, '    if (n > .08 && !overview) {', '    const goal = world.eye + walker.floor(at), gap = goal - high;', '''    const going = n > .08 && !overview, full = keys.has('run') || Math.hypot(...stick) > .97, speed = going ? (full ? RUN : WALK) * Math.min(1, n) / n : 0;
+    page = cut(page, '    if (n > .08 && !overview) {', '    const ground = walker.floor(at, reach);', '''    const going = n > .08 && !overview, full = keys.has('run') || Math.hypot(...stick) > .97, speed = going ? (full ? RUN : WALK) * Math.min(1, n) / n : 0;
     const wish = [(Math.sin(yaw) * f + Math.cos(yaw) * r) * speed, (-Math.cos(yaw) * f + Math.sin(yaw) * r) * speed], ease = 1 - Math.exp(-15 * dt);
     velocity = velocity.map((v, i) => v + (wish[i] - v) * ease);
-    if (Math.hypot(...velocity) > .4) at = walker.move(at, velocity[0] * dt, velocity[1] * dt); else if (!going) velocity = [0, 0];
+    if (Math.hypot(...velocity) > .4) at = walker.move(at, velocity[0] * dt, velocity[1] * dt, reach); else if (!going) velocity = [0, 0];
 ''')
-    page = swap(page, 'return keys.size > 0 || n > .08 || high !== goal;', 'return keys.size > 0 || n > .08 || velocity[0] !== 0 || velocity[1] !== 0 || high !== goal;')
+    page = swap(page, 'return keys.size > 0 || n > .08 || airborne || high !== goal;', 'return keys.size > 0 || n > .08 || airborne || velocity[0] !== 0 || velocity[1] !== 0 || high !== goal;')
     page = swap(page, 'let at = [...world.spawn],', 'let velocity = [0, 0];      // current walking speed along the plan\nlet at = [...world.spawn],')
     page = swap(page, 'function release() { keys.clear();', 'function release() { velocity = [0, 0]; keys.clear();')
     page = swap(page, '  function draw() {', (HERE / 'screen.js').read_text(encoding='utf-8') + (HERE / 'view.js').read_text(encoding='utf-8') + '  function draw() {')

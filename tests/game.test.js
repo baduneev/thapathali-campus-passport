@@ -181,6 +181,24 @@ const server = http.createServer((q, a) => {
     await p.run('answers.children[STOPS[9].right].click()'); const end = await time(); await p.down('KeyS'); await sleep(2200); await p.up('KeyS');
     assert.equal(await time(), end, 'the clock ran on after the last stamp'); assert.deepEqual(p.errors, []); await p.close();
   };
+  checks['Space and the Jump button clear a planter, and walking does not'] = async b => {
+    const [x, z, d, c, s] = [1111, 550, 5, .4430712, -.8964864], out = d + 8;
+    const place = p => p.run(`at = [${x} + ${s} * ${out}, ${z} - ${c} * ${out}]; yaw = Math.atan2(${-s}, ${-c}); pitch = -.1; velocity = [0, 0]; high = world.eye + walker.floor(at); wake()`);
+    const across = p => p.run(`(at[0] - ${x}) * ${-s} + (at[1] - ${z}) * ${c}`);
+    const p = await b.page('?at=1', {calm: true}); await p.until('alive'); await place(p); await sleep(200);
+    await p.down('KeyW'); await sleep(1200); assert(await across(p) < -d, 'walked through the planter');
+    await p.press('Space'); await p.until(`(at[0] - ${x}) * ${-s} + (at[1] - ${z}) * ${c} > ${d + 3}`, 6000); await p.up('KeyW');
+    await p.until('!airborne && !queued'); assert(await p.run('feet < 2 && Math.abs(high - world.eye - feet) < .02'), 'did not land');
+    // On the spot: up and back down, once for a held key.
+    await p.run(`window.peak = 0; const real = walker.floor; walker.floor = (...a) => { peak = Math.max(peak, feet); return real(...a); }; 0`);
+    await p.run("for (let i = 0; i < 5; i++) view.dispatchEvent(new KeyboardEvent('keydown', {code: 'Space', repeat: i > 0, bubbles: true}))");
+    await p.until('airborne'); await p.until('!airborne'); await sleep(300); const peak = await p.run('peak'), still = await p.run('airborne');
+    assert(peak > 4.5 && peak < 6 && !still, 'jump height ' + peak); assert.deepEqual(p.errors, []); await p.close();
+    const t = await b.page('?at=1', {w: 375, h: 812, mobile: true, calm: true}); await t.until('alive');
+    const [bx, by] = await t.run(`(() => { const r = $('hop').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    await t.cmd('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: bx, y: by}]}); assert(await t.run('airborne'), 'the Jump button does nothing');
+    await t.cmd('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await t.until('!airborne'); assert.deepEqual(t.errors, []); await t.close();
+  };
   checks['jumping to a place while running lands exactly there'] = async b => {
     const p = await b.page('?at=1', {calm: true}); await p.until('alive');
     await p.down('ShiftLeft'); await p.down('KeyS'); await sleep(400); await p.press('KeyM'); await p.until('sheet.open'); await p.up('KeyS'); await p.up('ShiftLeft');

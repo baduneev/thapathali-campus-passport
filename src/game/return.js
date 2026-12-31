@@ -3,7 +3,7 @@ const RETURN = 'thapathali-return', LOST = 'thapathali-lost';
 const resumed = (() => {
   try {
     const s = JSON.parse(sessionStorage.getItem(RETURN)); sessionStorage.removeItem(RETURN);
-    return s && [...s.at, s.yaw, s.pitch].every(Number.isFinite) && walker.clear(s.at) > -.05 ? s : null;
+    return s && [...s.at, s.yaw, s.pitch].every(Number.isFinite) && walker.clear(s.at, Infinity) > -.05 ? s : null;
   } catch { return null; }
 })();
 function comeBack() {

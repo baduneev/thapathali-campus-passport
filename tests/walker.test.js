@@ -388,6 +388,36 @@ for (const place of world.places) for (let run = 0; run < 12; run++) {
 }
 assert(worst > -.06, 'penetration ' + worst);
 
+// The long planters stop a walker, a jump clears them from both sides, and their tops can be stood on.
+{
+  const APEX = 5;      // the height of a jump in walk.html
+  assert.equal(world.low.length, 3, 'another solid became low enough to jump');
+  for (const [i, top] of world.low) {
+    const [x, z, w, d, c, s] = world.boxes[i], out = d + 5;
+    for (const u of [-.8, -.4, 0, .4, .8]) for (const side of [1, -1]) {
+      const at = v => [x + c * u * w - s * v * side, z + s * u * w + c * v * side], from = at(-out), to = at(out);
+      if (walker.clear(from) < 0 || walker.clear(to) < 0) continue;
+      const go = feet => { let p = from; for (let k = 0; k < 60; k++) p = walker.move(p, (to[0] - from[0]) / 60, (to[1] - from[1]) / 60, feet); return Math.hypot(p[0] - to[0], p[1] - to[1]); };
+      assert(go(0) > d && go(top - .1) > d, `planter ${i} is open to walkers at ${u}`);
+      assert(go(walker.floor(from) + APEX) < .01, `planter ${i} cannot be jumped at ${u}`);
+      assert.equal(walker.floor(at(0), top), top); assert(walker.floor(at(0)) < top); assert(walker.floor(to, top) < top, 'standing on air');
+    }
+  }
+  // Jumping at random never enters a wall or leaves the campus. Other solids ignore the height of the feet.
+  let deepest = Infinity, jumps = 0;
+  for (const place of world.places) for (let run = 0; run < 6; run++) {
+    let p = place.at, a = rnd() * 7, feet = walker.floor(p);
+    for (let i = 0; i < 1500; i++) {
+      if (rnd() < .03) a = rnd() * 7;
+      const reach = feet + (rnd() < .3 ? (jumps++, APEX * rnd()) : 0), d = rnd() < .02 ? 24 : .8;
+      p = walker.move(p, Math.sin(a) * d, Math.cos(a) * d, reach); feet = walker.floor(p, reach);
+      deepest = Math.min(deepest, walker.clear(p, feet)); assert(inside(p), `jumped out of the campus at ${p}`);
+    }
+  }
+  assert(deepest > -.06, 'jump into a solid ' + deepest);
+  console.log(`PASS three planters can be jumped, ${jumps.toLocaleString()} random jumps stay on campus`);
+}
+
 // The lane between B and D Block is open along its middle and close to D Block's wall, both ways.
 for (const n of [233.5, 219.5]) for (const dir of [1,-1]) {
   const at = t => [.8949344*t-.4461978*n, .4461978*t+.8949344*n];

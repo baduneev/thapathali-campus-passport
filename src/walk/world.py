@@ -14,6 +14,7 @@ RADIUS = 2.5          # walker radius
 EYE = 10              # eye height. The court markings and door height both suggest about 0.16 m per unit.
 STEP = 3.15           # anything with a lower top can be stepped on
 HEAD = 10.5           # anything starting above this is overhead
+PLANTERS = {'Campus paths', 'Garden borders and lanes'}      # long, low planters beside the paths. A jump clears these and nothing else.
 RECESS = 8            # matches primitives.block
 MARGIN = 1.6          # keeps the camera clear of sills and posts
 SPAWN = (712, 902)
@@ -187,7 +188,7 @@ def make():
 
     sites = json.loads((MODEL / 'placement.json').read_text())['sites']
     own = {f"{s['id']} {s['name']}": s['box'] for s in sites}
-    boxes, discs, floors = [], [], []
+    boxes, discs, floors, low_boxes = [], [], [], []
     for s in sites:
         boxes += building(s['box'], s.get('entrances', {}).get('bays', []))
     boxes.extend(solid(*bounds) for bounds in campus.bike_bounds)
@@ -244,6 +245,8 @@ def make():
         if g in own and not clear_of(own[g], a[0], a[1]):
             continue
         if name == 'box':
+            if g in PLANTERS and top - low < STEP + .5:
+                low_boxes.append([len(boxes), round(top, 3)])
             boxes.append(solid(a[0], a[1], a[2], a[3], a[7] if len(a) > 7 else 0))
         else:
             discs.append([round(float(v), 3) for v in a[:3]])
@@ -393,14 +396,14 @@ def make():
     from campus.grounds import garden
     lawns = [dict(path=garden.LAWN, top=garden.LIFT + .32), dict(path=garden.TERRACE, top=garden.LIFT + .84),
              dict(path=garden.PAVED, top=garden.LIFT + .84)]
-    world = dict(lawns=lawns, sunk=[dict(path=verge.HOLE, top=verge.LAWN + .2)], radius=RADIUS, eye=EYE, spawn=SPAWN, boxes=boxes, discs=discs, floors=floors, outline=outline,
+    world = dict(lawns=lawns, sunk=[dict(path=verge.HOLE, top=verge.LAWN + .2)], radius=RADIUS, eye=EYE, spawn=SPAWN, boxes=boxes, low=low_boxes, discs=discs, floors=floors, outline=outline,
                  roads=roads, places=places, doors=doors, climb=climb, route=route,
                  sites=[solid(*s['box'][:5]) for s in sites],
                  buildings=[g[1:] for g in groups if g[0] in own])
     WALK.mkdir(parents=True, exist_ok=True)
     (WALK / 'world.json').write_text(json.dumps(world, ensure_ascii=False, default=float), encoding='utf-8')
     length = sum(math.dist(a, b) for a, b in zip(route, route[1:]))
-    print(f'{len(boxes)} boxes, {len(discs)} discs, {len(floors)} steps, {len(places)} places, {len(doors)} doors')
+    print(f'{len(boxes)} boxes, {len(low_boxes)} of them low enough to jump, {len(discs)} discs, {len(floors)} steps, {len(places)} places, {len(doors)} doors')
     print(f'reachable cells {int(grid.seen.sum()):,}, benchmark route {length:.0f} units')
     for p in places:
         print(f"  {p['name']:<40} {p['at']} {math.degrees(p['look']):.0f}")

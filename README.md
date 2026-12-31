@@ -24,6 +24,7 @@ Walk through a 3D model of Thapathali Campus in Kathmandu, find ten places and c
 | Walk | `W` `A` `S` `D` or arrow keys | Left pad |
 | Look | Drag | Drag the scene |
 | Run | Hold `Shift` | Push the pad to its edge |
+| Jump over a planter | `Space` | Jump button |
 | Places and map | `M` | Places button |
 | Passport | `P` | Passport button |
 
