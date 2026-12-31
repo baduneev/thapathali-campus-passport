@@ -3,6 +3,9 @@
 // Solids are [x, z, half width, half depth, cos, sin].
 function makeWalker(world) {
   const R = world.radius;
+  // Boxes a jump can clear, with the height of their tops. Feet at or above the top pass over, or stand on it.
+  const tops = new Map((world.low || []).map(([i, top]) => [world.boxes[i], top]));
+  const under = (b, feet) => tops.has(b) && tops.get(b) <= feet;
   // Solids within REACH of each map square, so a step does not test the whole campus.
   const SIZE = 32, REACH = 24, squares = new Map();
   // Fill the same proximity sets in advance, in source order. First visits
@@ -41,11 +44,11 @@ function makeWalker(world) {
     p[1] = z + nu * s + nv * c;
     return true;
   }
-  function settle(p) {
+  function settle(p, feet) {
     const solids = near(p);
     for (let pass = 0; pass < 6; pass++) {
       let hit = false;
-      for (const b of solids.boxes) hit = push(p, ...b) || hit;
+      for (const b of solids.boxes) if (!under(b, feet)) hit = push(p, ...b) || hit;
       for (const [x, z, r] of solids.discs) {
         const dx = p[0] - x, dz = p[1] - z, gap = Math.hypot(dx, dz);
         if (gap >= r + R) continue;
@@ -55,15 +58,17 @@ function makeWalker(world) {
       }
       if (!hit) return true;
     }
-    return clear(p) > -.05;
+    return clear(p, feet) > -.05;
   }
-  function clear(p) {
-    const best = gapTo(p, near(p));
-    return (best < REACH ? best : gapTo(p, world)) - R;
+  function clear(p, feet = 0) {
+    const best = gapTo(p, near(p), feet);
+    return (best < REACH ? best : gapTo(p, world, feet)) - R;
   }
-  function gapTo(p, {boxes, discs}) {
+  function gapTo(p, {boxes, discs}, feet) {
     let best = Infinity;
-    for (const [x, z, w, d, c, s] of boxes) {
+    for (const b of boxes) {
+      if (under(b, feet)) continue;
+      const [x, z, w, d, c, s] = b;
       const dx = p[0] - x, dz = p[1] - z;
       const u = Math.abs(dx * c + dz * s) - w, v = Math.abs(-dx * s + dz * c) - d;
       best = Math.min(best, Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0));
@@ -74,17 +79,18 @@ function makeWalker(world) {
   return {
     clear,
     // Small substeps stop a slow frame from jumping through a thin fence.
-    move(from, dx, dz) {
+    move(from, dx, dz, feet = 0) {
       const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (R / 2)));
       let at = [...from];
       for (let i = 0; i < n; i++) {
         const next = [at[0] + dx / n, at[1] + dz / n];
-        if (!settle(next)) break;
+        if (!settle(next, feet)) break;
         at = next;
       }
       return at;
     },
-    floor([x, z]) {
+    // Ground height. Feet above a planter also stand on its top, up to the point where the walker's side leaves it.
+    floor([x, z], feet = 0) {
       const within = path => {
         let inside = false;
         for (let i = 0, j = path.length - 1; i < path.length; j = i++) {
@@ -102,6 +108,7 @@ function makeWalker(world) {
       for (const { path, top } of world.lawns || []) {
         if (within(path)) y = Math.max(y, top);
       }
+      for (const b of near([x,z]).boxes) if (under(b, feet) && gapTo([x,z], {boxes: [b], discs: []}, 0) < R) y = Math.max(y, tops.get(b));
       return y;
     },
     // Depth past the wall line when standing in an entrance recess, otherwise null.

@@ -59,6 +59,9 @@ body{-webkit-tap-highlight-color:transparent}
 @media(pointer:coarse){.asking #help,#answers kbd{display:none}}
 @media(pointer:coarse) and (min-width:761px) and (min-height:481px){#help{top:auto;bottom:170px}}
 @media(max-width:760px) and (min-height:481px) and (max-height:760px){.asking #guide{display:none}#stamped{top:164px;width:92px;height:92px;margin:-46px}#stamped svg{width:52px;height:52px}}
+/* The buttons wrap before they reach the pad, and the smallest phones pair the two short ones. */
+@media(pointer:coarse) and (min-width:761px){#bar{max-width:calc(100vw - 180px)}}
+@media(pointer:coarse) and (max-width:340px){#places{order:-1}}
 /* Keep clear of notches, rounded corners and the home bar. */
 #where,#stick,#help{margin-left:env(safe-area-inset-left)}
 #map,#bar,#help{margin-right:env(safe-area-inset-right)}

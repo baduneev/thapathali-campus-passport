@@ -70,11 +70,13 @@ dialog h2{margin:0;font-size:20px;letter-spacing:-.02em}
   .cols{grid-template-columns:1fr 1fr}#plan{max-height:44dvh}}
 #tap{position:fixed;bottom:24%;left:50%;transform:translateX(-50%);white-space:nowrap}
 #light{padding:0 8px}
+#hop{display:none}
+@media(pointer:coarse){#hop{display:block}}
 @media(min-width:761px){#help{max-width:calc(100vw - 580px)}}
 @media(max-width:760px){#bar{max-width:calc(100vw - 20px)}#legend{bottom:125px}}
 @media(pointer:coarse) and (max-width:760px){#bar{max-width:calc(100vw - 160px)}#tap{bottom:36%}#legend{bottom:auto;top:41%}}
 </style>
-<canvas id="view" tabindex="0" aria-label="Campus walk. W and S or up and down arrows walk, A and D sidestep, left and right arrows turn, Shift runs, M opens the places list."></canvas>
+<canvas id="view" tabindex="0" aria-label="Campus walk. W and S or up and down arrows walk, A and D sidestep, left and right arrows turn, Shift runs, Space jumps, M opens the places list."></canvas>
 <div id="names" aria-hidden="true"></div>
 <div id="where" class="card"><h1>Thapathali Campus</h1><div id="near" role="status">Loading…</div><small id="note">Approximate model · scale unverified</small></div>
 <button id="map" aria-label="Open map and places"><canvas width="312" height="312"></canvas></button>
@@ -90,6 +92,7 @@ dialog h2{margin:0;font-size:20px;letter-spacing:-.02em}
 <div id="stick" aria-hidden="true"><i></i></div>
 <button id="tap" hidden class="go">Run tap</button>
 <div id="bar">
+  <button id="hop">Jump</button>
   <select id="light" aria-label="Lighting study" title="Approximate light and shadows">
     <option value="morning">Morning</option><option value="midday" selected>Midday</option>
     <option value="overcast">Overcast</option><option value="golden">Golden hour</option><option value="night">Night</option>
@@ -121,10 +124,12 @@ const query = new URLSearchParams(location.search), benchmark = query.has('bench
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch = matchMedia('(pointer: coarse)').matches;
 const view = $('view'), clamp = (v, a, b) => Math.min(Math.max(v, a), b);
-const WALK = 20, RUN = 46, begun = performance.now();
+const WALK = 20, RUN = 46, LEAP = 30, GRAVITY = 90, begun = performance.now();
 let at = [...world.spawn], yaw = 0, pitch = world.places[0].pitch, high = world.eye + .7;
 let target = null, picked = 0, overview = false, flight = null, evidence = false, realistic = !query.has('simple'), alive = false, photosUsed = false, queued = false;
 const keys = new Set(), stick = [0, 0];
+// A jump rises about 5 units, enough for a planter. The feet start again from the ground whenever the visitor is moved elsewhere.
+let feet = 0, rise = 0, airborne = false, footing = null;
 
 // ---- Map and place list. These work even when 3D is unavailable. ----
 const BOX = {x: 150, z: 130, w: 1240, h: 800};
@@ -209,20 +214,21 @@ function setTarget(p) { target = p; $('guide').hidden = !p; if (p) $('aimName').
 function fail(message) {
   alive = false; $('fail').hidden = false; $('fail').firstChild.textContent = message;
   $('fail').lastChild.onclick = openPlaces;
-  for (const id of ['jump', 'aim', 'look', 'light', 'evidence', 'sky', 'tap']) $(id).disabled = true;
+  for (const id of ['jump', 'aim', 'look', 'light', 'evidence', 'sky', 'tap', 'hop']) $(id).disabled = true;
   for (const id of ['help', 'stick', 'names', 'guide', 'legend']) $(id).hidden = true;
   $('near').textContent = '3D view unavailable';
 }
 
 // ---- Input ----
 $('help').textContent = touch ? 'Left pad walks. Drag the scene to look around.'
-  : 'WASD or arrow keys to walk · Shift to run · Drag to look · M for places';
+  : 'WASD or arrow keys to walk · Shift to run · Space to jump · Drag to look · M for places';
 const known = {KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run'};
 function release() { keys.clear(); stick[0] = stick[1] = 0; $('stick').firstElementChild.style.transform = ''; drags.clear(); }
 const drags = new Map();
 addEventListener('keydown', e => {
   if (e.target===lighting || $('sheet').open || e.ctrlKey || e.metaKey || e.altKey || !alive || benchmark) return;
   if (e.code === 'KeyM') { openPlaces(); e.preventDefault(); return; }
+  if (e.code === 'Space' && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) leap(); return; }
   const k = known[e.code];
   if (!k) return;
   keys.add(k); if (k !== 'run') begin();
@@ -232,6 +238,10 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(known[e.code]));
 addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { release(); if (!document.hidden) wake(); });
+function leap() { if (!alive || benchmark || overview || airborne || $('sheet').open) return; begin(); airborne = true; rise = LEAP; wake(); }
+// Touch starts the jump at once, also while the other thumb walks. A click without a pointer comes from the keyboard.
+$('hop').onpointerdown = e => { e.preventDefault(); leap(); };
+$('hop').onclick = e => { if (!e.detail) leap(); };
 let moved = false;
 function begin() { if (flight && !overview) flight = null; if (overview) setOverview(false); if (!moved) { moved = true; setTimeout(() => $('help').hidden = true, 4000); } }
 view.onpointerdown = e => { if (!alive || benchmark) return; view.focus(); view.setPointerCapture(e.pointerId); drags.set(e.pointerId, [e.clientX, e.clientY]); if (flight && !overview) flight = null; };
@@ -384,6 +394,10 @@ async function start() {
     return [[c, 0, s], [-s * v, h, c * v], [s * h, v, -c * h]];
   }
   function step(dt) {
+    if (at !== footing) { feet = walker.floor(at); airborne = false; }
+    const before = feet;
+    if (airborne) { feet += rise * dt - GRAVITY / 2 * dt * dt; rise -= GRAVITY * dt; }
+    const reach = Math.max(before, feet);      // the highest point of this frame, so a slow frame still lands on top
     if (keys.has('tl')) yaw -= 1.9 * dt;
     if (keys.has('tr')) yaw += 1.9 * dt;
     let f = keys.has('f') - keys.has('b') + stick[1], r = keys.has('r') - keys.has('l') + stick[0];
@@ -391,11 +405,14 @@ async function start() {
     if (n > .08 && !overview) {
       const full = keys.has('run') || Math.hypot(...stick) > .97, speed = (full ? RUN : WALK) * dt * Math.min(1, n) / n;
       f *= speed; r *= speed;
-      at = walker.move(at, Math.sin(yaw) * f + Math.cos(yaw) * r, -Math.cos(yaw) * f + Math.sin(yaw) * r);
+      at = walker.move(at, Math.sin(yaw) * f + Math.cos(yaw) * r, -Math.cos(yaw) * f + Math.sin(yaw) * r, reach);
     }
-    const goal = world.eye + walker.floor(at), gap = goal - high;
-    high = Math.abs(gap) < .01 ? goal : high + gap * (1 - Math.exp(-12 * dt));
-    return keys.size > 0 || n > .08 || high !== goal;
+    const ground = walker.floor(at, reach);
+    if (feet <= ground && rise <= 0) airborne = false;
+    feet = airborne ? Math.max(feet, ground) : ground; footing = at;
+    const goal = world.eye + feet, gap = goal - high;
+    high = Math.abs(gap) < .01 ? goal : high + gap * (1 - Math.exp(-(airborne ? 30 : 12) * dt));
+    return keys.size > 0 || n > .08 || airborne || high !== goal;
   }
   function draw() {
     const w = view.clientWidth, h = view.clientHeight;
