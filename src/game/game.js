@@ -28,7 +28,7 @@ const game = (() => {
   let done = new Set(), seconds = 0, playing = false, here = null, tried = false, away = new Set(), spoke = 0, finished = false, stood = at;
   try { const s = JSON.parse(localStorage.getItem(SAVE)); done = new Set(s.done.filter(id => STOPS.some(p => p.id === id))); seconds = Number(s.seconds) || 0; finished = done.size === STOPS.length; } catch {}
   const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({done: [...done], seconds: Math.round(seconds)})); } catch {} };
-  const clock = () => `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
+  const clock = () => { const s = Math.round(seconds); return `${Math.floor(s / 60)} min ${s % 60} s`; };
   const left = () => STOPS.filter(s => !done.has(s.id));
   const marks = STOPS.map(s => { const m = document.createElement('div'); m.className = 'mark'; m.innerHTML = picture(s); m.style.visibility = 'hidden'; $('names').append(m); return m; });
 
