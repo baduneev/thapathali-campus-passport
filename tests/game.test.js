@@ -181,6 +181,12 @@ const server = http.createServer((q, a) => {
     await p.run('answers.children[STOPS[9].right].click()'); const end = await time(); await p.down('KeyS'); await sleep(2200); await p.up('KeyS');
     assert.equal(await time(), end, 'the clock ran on after the last stamp'); assert.deepEqual(p.errors, []); await p.close();
   };
+  checks['the finish time never shows 60 seconds'] = async b => {
+    const p = await b.page('?at=1', {calm: true}); await p.until('alive && game.playing');
+    // Walk 119.6 s in one go, then open the finished passport.
+    await p.run("STOPS.forEach(s => game.done.add(s.id)); for (let i = 0; i < 1196; i++) { at = [at[0], at[1] + (i % 2 ? .01 : -.01)]; game.tick(.1); } game.openBook()");
+    assert((await p.run('bookNote.textContent')).includes('in 2 min 0 s of walking')); assert.deepEqual(p.errors, []); await p.close();
+  };
   checks['jumping to a place while running lands exactly there'] = async b => {
     const p = await b.page('?at=1', {calm: true}); await p.until('alive');
     await p.down('ShiftLeft'); await p.down('KeyS'); await sleep(400); await p.press('KeyM'); await p.until('sheet.open'); await p.up('KeyS'); await p.up('ShiftLeft');
